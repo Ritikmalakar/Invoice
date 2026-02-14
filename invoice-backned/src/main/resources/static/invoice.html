@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Invoice Details</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f6f9;
+            padding: 40px;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            margin-bottom: 10px;
+        }
+
+        .badge {
+            padding: 5px 10px;
+            border-radius: 5px;
+            color: white;
+            font-size: 14px;
+        }
+
+        .paid {
+            background-color: green;
+        }
+
+        .draft {
+            background-color: orange;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+        }
+
+        th {
+            background-color: #f0f0f0;
+        }
+
+        .section {
+            margin-top: 30px;
+        }
+
+        .totals {
+            background-color: #fafafa;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        input {
+            padding: 8px;
+            width: 150px;
+        }
+
+        button {
+            padding: 8px 15px;
+            background-color: #1976d2;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #125ea7;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+
+    <h2>Invoice Details</h2>
+    <div id="header"></div>
+
+    <div class="section">
+        <h3>Line Items</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Description</th>
+                    <th>Qty</th>
+                    <th>Unit Price</th>
+                    <th>Line Total</th>
+                </tr>
+            </thead>
+            <tbody id="lineItems"></tbody>
+        </table>
+    </div>
+
+    <div class="section totals">
+        <h3>Totals</h3>
+        <p id="totals"></p>
+    </div>
+
+    <div class="section">
+        <h3>Payments</h3>
+        <div id="payments"></div>
+
+        <br>
+        <input type="number" id="amount" placeholder="Enter amount">
+        <button onclick="addPayment()">Add Payment</button>
+    </div>
+
+</div>
+
+<script>
+    const invoiceId = 1; // Change ID if needed
+
+    function loadInvoice() {
+        fetch("http://localhost:8080/api/invoices/" + invoiceId)
+        .then(res => res.json())
+        .then(data => {
+
+            document.getElementById("header").innerHTML = `
+                <p><strong>Invoice Number:</strong> ${data.invoiceNumber}</p>
+                <p><strong>Customer:</strong> ${data.customerName}</p>
+                <p><strong>Status:</strong> 
+                    <span class="badge ${data.status === 'PAID' ? 'paid' : 'draft'}">
+                        ${data.status}
+                    </span>
+                </p>
+                <p><strong>Issue Date:</strong> ${data.issueDate}</p>
+                <p><strong>Due Date:</strong> ${data.dueDate}</p>
+            `;
+
+            let rows = "";
+            data.lines.forEach(line => {
+                rows += `
+                    <tr>
+                        <td>${line.description}</td>
+                        <td>${line.quantity}</td>
+                        <td>₹${line.unitPrice}</td>
+                        <td>₹${line.lineTotal}</td>
+                    </tr>
+                `;
+            });
+            document.getElementById("lineItems").innerHTML = rows;
+
+            document.getElementById("totals").innerHTML = `
+                <strong>Total:</strong> ₹${data.total} <br>
+                <strong>Paid:</strong> ₹${data.amountPaid} <br>
+                <strong>Balance:</strong> ₹${data.balanceDue}
+            `;
+
+            let paymentHtml = "";
+            data.payments.forEach(p => {
+                paymentHtml += `
+                    ₹${p.amount} on ${p.paymentDate} <br>
+                `;
+            });
+            document.getElementById("payments").innerHTML = paymentHtml;
+        });
+    }
+
+    function addPayment() {
+        const amount = document.getElementById("amount").value;
+
+        fetch(`http://localhost:8080/api/invoices/${invoiceId}/payments?amount=${amount}`, {
+            method: "POST"
+        })
+        .then(response => {
+            if (!response.ok) {
+                alert("Invalid payment or overpayment not allowed");
+                return;
+            }
+            document.getElementById("amount").value = "";
+            loadInvoice();
+        });
+    }
+
+    loadInvoice();
+</script>
+
+</body>
+</html>
